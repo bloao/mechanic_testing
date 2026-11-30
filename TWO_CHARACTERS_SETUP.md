@@ -45,17 +45,15 @@ meshes and animations, the shared ability base, and the existing companion contr
   interacting character's 20 seconds without stacking the scale changes.
   Switching characters does not cancel an active effect.
   Place `/Game/Blueprints/BP_GrowTerminal` for ScalX in Play In Editor and packaged
-  builds. The controlled character's capsule must overlap its interaction box.
+  builds. The controlled character's capsule must overlap its interaction box and
+  be within reach of the terminal mesh. The mesh bounds must be within the capsule's
+  current radius plus 100 cm of its center.
   The shared controller exposes the size multipliers and duration under
   **Companion > Terminal**. Rebuild the native module in UE 5.6 before testing.
 
-  If both characters still resize, close Unreal Editor, pull the latest `main`
-  branch, rebuild the Editor target from that checkout, then reopen that same
-  `mechanic_testing.uproject`. In Play, filter the Output Log for
-  `LogCompanionTerminal`. The startup line should say
-  `Terminal sizing mode: interacting character only.` A single use by Agile should
-  log one activation for Agile at `0.50x`. The startup line confirms which code
-  the editor loaded.
+  In Play, filter the Output Log for `LogCompanionTerminal`. The current Editor
+  build logs that ScalX requires the controlled character to overlap a grow terminal
+  box and be near its mesh. A single use by Agile logs one activation at `0.50x`.
 
   In UE 5.6's Automation window, run
   `MechanicTesting.Companions.TemporarySize` and

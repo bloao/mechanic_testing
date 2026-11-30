@@ -7,6 +7,7 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EngineUtils.h"
 #include "Engine/LocalPlayer.h"
@@ -53,7 +54,7 @@ ACompanionSwitchPlayerController::ACompanionSwitchPlayerController()
 void ACompanionSwitchPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
-	UE_LOG(LogCompanionTerminal, Display, TEXT("Terminal sizing mode: interacting character only."));
+	UE_LOG(LogCompanionTerminal, Display, TEXT("ScalX requires the controlled character to overlap a grow terminal box and be near its mesh."));
 
 	// The native GameMode owns spawning and explicit role assignment. Discovering
 	// placed template pawns here can replace that pair during level startup.
@@ -104,7 +105,10 @@ bool ACompanionSwitchPlayerController::TryInteractWithTerminal()
 
 	static const FTopLevelAssetPath GrowTerminalClassPath(
 		FName(TEXT("/Game/Blueprints/BP_GrowTerminal")), FName(TEXT("BP_GrowTerminal_C")));
-	const UCapsuleComponent* PlayerCapsule = InteractingCharacter->GetCapsuleComponent();
+	UCapsuleComponent* PlayerCapsule = InteractingCharacter->GetCapsuleComponent();
+	const FVector CapsuleLocation = PlayerCapsule->GetComponentLocation();
+	constexpr double ReachFromCapsule = 100.0;
+	const double MaxDistanceSquared = FMath::Square(PlayerCapsule->GetScaledCapsuleRadius() + ReachFromCapsule);
 	TArray<AActor*> OverlappingActors;
 	PlayerCapsule->GetOverlappingActors(OverlappingActors);
 	for (const AActor* Terminal : OverlappingActors)
@@ -114,8 +118,18 @@ bool ACompanionSwitchPlayerController::TryInteractWithTerminal()
 			continue;
 		}
 
-		const UBoxComponent* InteractionBox = Terminal->FindComponentByClass<UBoxComponent>();
-		if (InteractionBox && InteractionBox->IsOverlappingComponent(PlayerCapsule))
+		UBoxComponent* InteractionBox = Terminal->FindComponentByClass<UBoxComponent>();
+		const UStaticMeshComponent* TerminalMesh = Terminal->FindComponentByClass<UStaticMeshComponent>();
+		if (!InteractionBox || !InteractionBox->IsQueryCollisionEnabled() || !TerminalMesh || !TerminalMesh->GetStaticMesh())
+		{
+			continue;
+		}
+
+		// The Blueprint's interaction box can extend well beyond the terminal cabinet.
+		const FBox MeshBounds = TerminalMesh->Bounds.GetBox();
+		if (MeshBounds.ComputeSquaredDistanceToPoint(CapsuleLocation) <= MaxDistanceSquared
+			&& InteractionBox->ComponentOverlapComponent(PlayerCapsule, CapsuleLocation,
+				PlayerCapsule->GetComponentQuat(), FCollisionQueryParams::DefaultQueryParam))
 		{
 			ApplyTerminalSize(*Terminal, *InteractingCharacter);
 			return true;

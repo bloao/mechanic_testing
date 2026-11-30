@@ -1019,7 +1019,7 @@ bool FCompanionTerminalSizeTest::RunTest(const FString& Parameters)
 	if (!TestNotNull(TEXT("BP_Terminal has an interaction gate"), OrdinaryGate)) return false;
 	ACompanionSwitchPlayerController* Controller = TestWorld.World->SpawnActor<ACompanionSwitchPlayerController>();
 	ACompanionCharacterBase* Strong = TestWorld.World->SpawnActor<ACompanionCharacterBase>(
-		FVector(500.0, 0.0, 500.0), FRotator::ZeroRotator);
+		FVector(2000.0, 0.0, 500.0), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("The companion spawns"), Strong) || !TestNotNull(TEXT("The controller spawns"), Controller)) return false;
 	ACompanionCharacterBase* Agile = TestWorld.Character;
 	Controller->SetCompanionPair(Agile, Strong);
@@ -1029,6 +1029,7 @@ bool FCompanionTerminalSizeTest::RunTest(const FString& Parameters)
 	const auto PlaceInteractionBox = [](UBoxComponent& Box, const ACharacter& Character)
 	{
 		Box.SetMobility(EComponentMobility::Movable);
+		Box.SetWorldScale3D(FVector::OneVector);
 		Box.SetBoxExtent(FVector(100.0));
 		Box.SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		Box.SetCollisionObjectType(ECC_WorldDynamic);
@@ -1055,18 +1056,30 @@ bool FCompanionTerminalSizeTest::RunTest(const FString& Parameters)
 		&& Strong->GetActorScale3D().Equals(FVector::OneVector));
 
 	AActor* FirstGrowTerminal = TestWorld.World->SpawnActor<AActor>(GrowTerminalClass,
-		FVector(1500.0, 0.0, 500.0), FRotator::ZeroRotator);
+		FVector(3500.0, 0.0, 500.0), FRotator::ZeroRotator);
 	AActor* SecondGrowTerminal = TestWorld.World->SpawnActor<AActor>(GrowTerminalClass,
-		FVector(2500.0, 0.0, 500.0), FRotator::ZeroRotator);
+		FVector(4500.0, 0.0, 500.0), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("The first BP_GrowTerminal spawns"), FirstGrowTerminal)
 		|| !TestNotNull(TEXT("The second BP_GrowTerminal spawns"), SecondGrowTerminal)) return false;
 	UBoxComponent* FirstGrowBox = FirstGrowTerminal->FindComponentByClass<UBoxComponent>();
 	UBoxComponent* SecondGrowBox = SecondGrowTerminal->FindComponentByClass<UBoxComponent>();
+	UStaticMeshComponent* FirstGrowMesh = FirstGrowTerminal->FindComponentByClass<UStaticMeshComponent>();
+	UStaticMeshComponent* SecondGrowMesh = SecondGrowTerminal->FindComponentByClass<UStaticMeshComponent>();
 	if (!TestNotNull(TEXT("The first BP_GrowTerminal has an interaction box"), FirstGrowBox)
-		|| !TestNotNull(TEXT("The second BP_GrowTerminal has an interaction box"), SecondGrowBox)) return false;
+		|| !TestNotNull(TEXT("The second BP_GrowTerminal has an interaction box"), SecondGrowBox)
+		|| !TestNotNull(TEXT("The first BP_GrowTerminal has a mesh"), FirstGrowMesh)
+		|| !TestNotNull(TEXT("The second BP_GrowTerminal has a mesh"), SecondGrowMesh)) return false;
+	const auto PlaceGrowTerminal = [&PlaceInteractionBox](UBoxComponent& Box, UStaticMeshComponent& Mesh, const ACharacter& Character)
+	{
+		Mesh.SetMobility(EComponentMobility::Movable);
+		Mesh.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		const FVector MeshCenter = Character.GetActorLocation() + FVector(0.0, 80.0, 0.0);
+		Mesh.AddWorldOffset(MeshCenter - Mesh.Bounds.Origin);
+		PlaceInteractionBox(Box, Character);
+	};
 	const FBoolProperty* Gate = FindFProperty<FBoolProperty>(GrowTerminalClass, TEXT("canInteract"));
 	if (!TestNotNull(TEXT("BP_GrowTerminal has an interaction gate"), Gate)) return false;
-	PlaceInteractionBox(*FirstGrowBox, *Agile);
+	PlaceGrowTerminal(*FirstGrowBox, *FirstGrowMesh, *Agile);
 	TestTrue(TEXT("Agile can use the grow terminal she overlaps"), Controller->TryInteractWithTerminal());
 	TestTrue(TEXT("Terminal interaction shrinks Agile"), Agile->GetActorScale3D().Equals(FVector(0.5)));
 	TestTrue(TEXT("Agile's interaction leaves Strong unchanged"), Strong->GetActorScale3D().Equals(FVector::OneVector));
@@ -1077,9 +1090,16 @@ bool FCompanionTerminalSizeTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Strong cannot use Agile's terminal through its stale gate"), Controller->TryInteractWithTerminal());
 	TestTrue(TEXT("The stale gate leaves both characters at normal size"),
 		Agile->GetActorScale3D().Equals(FVector::OneVector) && Strong->GetActorScale3D().Equals(FVector::OneVector));
+	FirstGrowBox->SetBoxExtent(FVector(2200.0, 100.0, 100.0));
+	if (!TestTrue(TEXT("The oversized grow terminal box reaches Strong"),
+		FirstGrowBox->IsOverlappingComponent(Strong->GetCapsuleComponent()))) return false;
+	TestFalse(TEXT("A distant character cannot activate ScalX inside an oversized interaction box"), Controller->TryInteractWithTerminal());
+	TestTrue(TEXT("Neither character resizes when Strong is far from the terminal mesh"),
+		Agile->GetActorScale3D().Equals(FVector::OneVector) && Strong->GetActorScale3D().Equals(FVector::OneVector));
+	FirstGrowBox->SetBoxExtent(FVector(100.0));
 
 	Controller->SwitchControlledCharacter();
-	PlaceInteractionBox(*SecondGrowBox, *Strong);
+	PlaceGrowTerminal(*SecondGrowBox, *SecondGrowMesh, *Strong);
 	if (!TestTrue(TEXT("Strong already overlaps another terminal before possession"),
 		SecondGrowBox->IsOverlappingComponent(Strong->GetCapsuleComponent()))) return false;
 	Gate->SetPropertyValue_InContainer(SecondGrowTerminal, false);
