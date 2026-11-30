@@ -45,7 +45,7 @@ meshes and animations, the shared ability base, and the existing companion contr
   interacting character's 20 seconds without stacking the scale changes.
   Switching characters does not cancel an active effect.
   Place `/Game/Blueprints/BP_GrowTerminal` for ScalX in Play In Editor and packaged
-  builds. Its existing `canInteract` gate controls when the player can use it.
+  builds. The controlled character's capsule must overlap its interaction box.
   The shared controller exposes the size multipliers and duration under
   **Companion > Terminal**. Rebuild the native module in UE 5.6 before testing.
 
@@ -59,8 +59,8 @@ meshes and animations, the shared ability base, and the existing companion contr
 
   In UE 5.6's Automation window, run
   `MechanicTesting.Companions.TemporarySize` and
-  `MechanicTesting.Companions.TerminalSizeInteraction`. These cover the existing
-  terminal gate, both character roles, timer refresh, restoration of custom original
+  `MechanicTesting.Companions.TerminalSizeInteraction`. These cover per-character
+  terminal overlap, both character roles, timer refresh, restoration of custom original
   scales, feet height, and character switching. The terminal test requires the
   project's Blueprint assets to be downloaded with Git LFS.
   The size implementation has been checked against the UE 5.6 API and build

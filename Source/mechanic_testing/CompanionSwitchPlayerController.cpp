@@ -4,6 +4,8 @@
 #include "CompanionCharacterBase.h"
 #include "CompanionGameMode.h"
 #include "CollisionQueryParams.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EngineUtils.h"
@@ -19,7 +21,6 @@
 #include "NavigationSystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "UObject/TopLevelAssetPath.h"
-#include "UObject/UnrealType.h"
 
 static TAutoConsoleVariable<int32> CVarCompanionFollowDebug(
 	TEXT("companion.Follow.Debug"), 0,
@@ -103,16 +104,18 @@ bool ACompanionSwitchPlayerController::TryInteractWithTerminal()
 
 	static const FTopLevelAssetPath GrowTerminalClassPath(
 		FName(TEXT("/Game/Blueprints/BP_GrowTerminal")), FName(TEXT("BP_GrowTerminal_C")));
-	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	const UCapsuleComponent* PlayerCapsule = InteractingCharacter->GetCapsuleComponent();
+	TArray<AActor*> OverlappingActors;
+	PlayerCapsule->GetOverlappingActors(OverlappingActors);
+	for (const AActor* Terminal : OverlappingActors)
 	{
-		AActor* Terminal = *It;
-		if (Terminal->GetClass()->GetClassPathName() != GrowTerminalClassPath)
+		if (!IsValid(Terminal) || Terminal->GetClass()->GetClassPathName() != GrowTerminalClassPath)
 		{
 			continue;
 		}
 
-		const FBoolProperty* CanInteract = FindFProperty<FBoolProperty>(Terminal->GetClass(), TEXT("canInteract"));
-		if (CanInteract && CanInteract->GetPropertyValue_InContainer(Terminal))
+		const UBoxComponent* InteractionBox = Terminal->FindComponentByClass<UBoxComponent>();
+		if (InteractionBox && InteractionBox->IsOverlappingComponent(PlayerCapsule))
 		{
 			ApplyTerminalSize(*Terminal, *InteractingCharacter);
 			return true;
