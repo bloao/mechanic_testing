@@ -1,4 +1,4 @@
-Set-Location "$env:USERPROFILE"
+Set-Location "C:\UnrealProjects"
 git lfs install
 git clone --branch main --single-branch https://github.com/bloao/mechanic_testing.git mechanic_testing-combined
 Set-Location ".\mechanic_testing-combined"
