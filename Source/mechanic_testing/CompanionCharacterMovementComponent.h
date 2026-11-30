@@ -48,7 +48,7 @@ public:
 	float WallDetectionDistance = 40.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Abilities|Wall Run", meta = (ClampMin = "0.0", ToolTip = "Jump-away speed in centimeters per second."))
-	float WallJumpAwaySpeed = 200.0f;
+	float WallJumpAwaySpeed = 450.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Abilities|Wall Run", meta = (ClampMin = "0.0", ToolTip = "Vertical speed set on each wall jump, rather than added to existing velocity. Centimeters per second."))
 	float WallJumpUpSpeed = 500.0f;
