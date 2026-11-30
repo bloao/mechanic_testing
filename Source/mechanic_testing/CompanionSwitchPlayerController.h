@@ -32,7 +32,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Companion")
 	void SwitchControlledCharacter();
 
-	/** Tries to use a nearby ScalX terminal. */
+	/** Tries to use an interactable BP_GrowTerminal. */
 	UFUNCTION(BlueprintCallable, Category = "Companion|Terminal")
 	bool TryInteractWithTerminal();
 

@@ -1010,56 +1010,55 @@ bool FCompanionTerminalSizeTest::RunTest(const FString& Parameters)
 	using namespace CompanionWallRunTests;
 	FTestWorld TestWorld(0.0f);
 	UClass* TerminalClass = LoadClass<AActor>(nullptr, TEXT("/Game/Blueprints/BP_Terminal.BP_Terminal_C"));
-	if (!TestNotNull(TEXT("The shipped terminal Blueprint is available"), TerminalClass)) return false;
+	UClass* GrowTerminalClass = LoadClass<AActor>(nullptr, TEXT("/Game/Blueprints/BP_GrowTerminal.BP_GrowTerminal_C"));
+	if (!TestNotNull(TEXT("BP_Terminal loads"), TerminalClass)
+		|| !TestNotNull(TEXT("BP_GrowTerminal loads"), GrowTerminalClass)) return false;
 	AActor* Terminal = TestWorld.World->SpawnActor<AActor>(TerminalClass);
-	if (!TestNotNull(TEXT("The terminal spawns"), Terminal)) return false;
-	FBoolProperty* Gate = FindFProperty<FBoolProperty>(TerminalClass, TEXT("canInteract"));
-	if (!TestNotNull(TEXT("The terminal retains its existing interaction gate"), Gate)) return false;
+	if (!TestNotNull(TEXT("BP_Terminal spawns"), Terminal)) return false;
+	const FBoolProperty* OrdinaryGate = FindFProperty<FBoolProperty>(TerminalClass, TEXT("canInteract"));
+	if (!TestNotNull(TEXT("BP_Terminal has an interaction gate"), OrdinaryGate)) return false;
 	ACompanionSwitchPlayerController* Controller = TestWorld.World->SpawnActor<ACompanionSwitchPlayerController>();
 	ACompanionCharacterBase* Strong = TestWorld.World->SpawnActor<ACompanionCharacterBase>(
 		FVector(500.0, 0.0, 500.0), FRotator::ZeroRotator);
 	if (!TestNotNull(TEXT("The companion spawns"), Strong) || !TestNotNull(TEXT("The controller spawns"), Controller)) return false;
 	Controller->SetCompanionPair(TestWorld.Character, Strong);
-	Gate->SetPropertyValue_InContainer(Terminal, true);
+	OrdinaryGate->SetPropertyValue_InContainer(Terminal, true);
 	TestFalse(TEXT("An ordinary BP_Terminal cannot activate ScalX even when interactable"), Controller->TryInteractWithTerminal());
+	Terminal->Tags.Add(TEXT("ScalXTerminal"));
+	TestFalse(TEXT("A legacy tag cannot make BP_Terminal activate ScalX"), Controller->TryInteractWithTerminal());
+	Terminal->Tags.Remove(TEXT("ScalXTerminal"));
+#if WITH_EDITOR
+	Terminal->SetActorLabel(TEXT("BP_growterminal"));
+	TestFalse(TEXT("An Outliner label cannot make BP_Terminal activate ScalX"), Controller->TryInteractWithTerminal());
+#endif
 	TestTrue(TEXT("An ordinary terminal leaves both characters at normal size"),
 		TestWorld.Character->GetActorScale3D().Equals(FVector::OneVector)
 		&& Strong->GetActorScale3D().Equals(FVector::OneVector));
 
-	Terminal->Tags.Add(TEXT("ScalXTerminal"));
-	Gate->SetPropertyValue_InContainer(Terminal, false);
-	TestFalse(TEXT("E cannot activate a terminal outside its interaction gate"), Controller->TryInteractWithTerminal());
+	AActor* GrowTerminal = TestWorld.World->SpawnActor<AActor>(GrowTerminalClass,
+		FVector(1500.0, 0.0, 500.0), FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("BP_GrowTerminal spawns"), GrowTerminal)) return false;
+	const FBoolProperty* Gate = FindFProperty<FBoolProperty>(GrowTerminalClass, TEXT("canInteract"));
+	if (!TestNotNull(TEXT("BP_GrowTerminal has an interaction gate"), Gate)) return false;
+	Gate->SetPropertyValue_InContainer(GrowTerminal, false);
+	TestFalse(TEXT("BP_GrowTerminal requires its interaction gate"), Controller->TryInteractWithTerminal());
 	TestTrue(TEXT("A gated terminal leaves Agile's size unchanged"), TestWorld.Character->GetActorScale3D().Equals(FVector::OneVector));
-	Gate->SetPropertyValue_InContainer(Terminal, true);
-	TestTrue(TEXT("The terminal's existing interaction gate enables resizing"), Controller->TryInteractWithTerminal());
+	Gate->SetPropertyValue_InContainer(GrowTerminal, true);
+	TestTrue(TEXT("An interactable BP_GrowTerminal enables resizing"), Controller->TryInteractWithTerminal());
 	TestTrue(TEXT("Terminal interaction shrinks Agile"), TestWorld.Character->GetActorScale3D().Equals(FVector(0.5)));
 	TestTrue(TEXT("Agile's interaction leaves Strong unchanged"), Strong->GetActorScale3D().Equals(FVector::OneVector));
 	TestWorld.Character->RestoreOriginalSize();
 	Controller->SwitchControlledCharacter();
-	Gate->SetPropertyValue_InContainer(Terminal, true);
+	Gate->SetPropertyValue_InContainer(GrowTerminal, true);
 	TestTrue(TEXT("Strong can use the terminal too"), Controller->TryInteractWithTerminal());
 	TestTrue(TEXT("Strong's interaction grows only Strong to 125% scale"), Strong->GetActorScale3D().Equals(FVector(1.25))
 		&& TestWorld.Character->GetActorScale3D().Equals(FVector::OneVector));
 	Controller->SwitchControlledCharacter();
-	Gate->SetPropertyValue_InContainer(Terminal, true);
+	Gate->SetPropertyValue_InContainer(GrowTerminal, true);
 	TestTrue(TEXT("Agile can activate her ability while Strong's is already active"), Controller->TryInteractWithTerminal());
 	Strong->RestoreOriginalSize();
 	TestTrue(TEXT("Restoring Strong leaves Agile's independent effect active"), Strong->GetActorScale3D().Equals(FVector::OneVector)
 		&& TestWorld.Character->GetActorScale3D().Equals(FVector(0.5)));
-
-	TestWorld.Character->RestoreOriginalSize();
-	Gate->SetPropertyValue_InContainer(Terminal, false);
-	UBoxComponent* GrowTerminal = TestWorld.AddBox(TestWorld.Character->GetActorLocation() + FVector(90.0, 0.0, 0.0), FVector(20.0));
-	TestFalse(TEXT("An unmarked prop cannot activate ScalX"), Controller->TryInteractWithTerminal());
-	GrowTerminal->GetOwner()->Tags.Add(TEXT("ScalXTerminal"));
-	GrowTerminal->SetMobility(EComponentMobility::Movable);
-	const FVector Nearby = GrowTerminal->GetComponentLocation();
-	GrowTerminal->SetWorldLocation(Nearby + FVector(500.0, 0.0, 0.0));
-	TestFalse(TEXT("A tagged terminal outside reach cannot activate ScalX"), Controller->TryInteractWithTerminal());
-	GrowTerminal->SetWorldLocation(Nearby);
-	TestTrue(TEXT("A nearby tagged terminal activates ScalX without a Blueprint gate"), Controller->TryInteractWithTerminal());
-	TestTrue(TEXT("The tagged terminal affects only the controlled character"), TestWorld.Character->GetActorScale3D().Equals(FVector(0.5))
-		&& Strong->GetActorScale3D().Equals(FVector::OneVector));
 	return true;
 }
 #endif

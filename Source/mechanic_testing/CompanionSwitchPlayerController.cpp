@@ -4,7 +4,6 @@
 #include "CompanionCharacterBase.h"
 #include "CompanionGameMode.h"
 #include "CollisionQueryParams.h"
-#include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "EngineUtils.h"
@@ -19,6 +18,7 @@
 #include "Navigation/PathFollowingComponent.h"
 #include "NavigationSystem.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UObject/TopLevelAssetPath.h"
 #include "UObject/UnrealType.h"
 
 static TAutoConsoleVariable<int32> CVarCompanionFollowDebug(
@@ -26,30 +26,6 @@ static TAutoConsoleVariable<int32> CVarCompanionFollowDebug(
 	TEXT("Log follower route status and missing navigation connections (0/1)."));
 
 DEFINE_LOG_CATEGORY_STATIC(LogCompanionTerminal, Log, All);
-
-static bool IsGrowTerminal(const AActor& Actor)
-{
-	static const FName GrowTerminalTag(TEXT("ScalXTerminal"));
-	static const FName GrowTerminalClassName(TEXT("BP_GrowTerminal_C"));
-	if (Actor.ActorHasTag(GrowTerminalTag))
-	{
-		return true;
-	}
-#if WITH_EDITOR
-	if (Actor.GetActorLabel().Equals(TEXT("BP_growterminal"), ESearchCase::IgnoreCase))
-	{
-		return true;
-	}
-#endif
-	for (const UClass* Class = Actor.GetClass(); Class; Class = Class->GetSuperClass())
-	{
-		if (Class->GetFName() == GrowTerminalClassName)
-		{
-			return true;
-		}
-	}
-	return false;
-}
 
 ACompanionSwitchPlayerController::ACompanionSwitchPlayerController()
 {
@@ -125,33 +101,18 @@ bool ACompanionSwitchPlayerController::TryInteractWithTerminal()
 		return false;
 	}
 
+	static const FTopLevelAssetPath GrowTerminalClassPath(
+		FName(TEXT("/Game/Blueprints/BP_GrowTerminal")), FName(TEXT("BP_GrowTerminal_C")));
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		AActor* Terminal = *It;
-		if (!IsGrowTerminal(*Terminal))
+		if (Terminal->GetClass()->GetClassPathName() != GrowTerminalClassPath)
 		{
 			continue;
 		}
 
-		// Blueprint terminals can provide their own interaction gate.
 		const FBoolProperty* CanInteract = FindFProperty<FBoolProperty>(Terminal->GetClass(), TEXT("canInteract"));
-		if (CanInteract)
-		{
-			if (CanInteract->GetPropertyValue_InContainer(Terminal))
-			{
-				ApplyTerminalSize(*Terminal, *InteractingCharacter);
-				return true;
-			}
-			continue;
-		}
-
-		// A designated mesh or actor without its own Blueprint gate uses short reach.
-		constexpr float InteractionReach = 100.0f;
-		const UCapsuleComponent* Capsule = InteractingCharacter->GetCapsuleComponent();
-		const FBox Bounds = Terminal->GetComponentsBoundingBox(true);
-		const float MaxDistance = Capsule->GetScaledCapsuleRadius() + InteractionReach;
-		if (Bounds.IsValid
-			&& Bounds.ComputeSquaredDistanceToPoint(Capsule->GetComponentLocation()) <= FMath::Square(MaxDistance))
+		if (CanInteract && CanInteract->GetPropertyValue_InContainer(Terminal))
 		{
 			ApplyTerminalSize(*Terminal, *InteractingCharacter);
 			return true;
