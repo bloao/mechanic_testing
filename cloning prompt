@@ -1,0 +1,4 @@
+$destination = ''
+git lfs install
+git clone --branch main --single-branch https://github.com/bloao/mechanic_testing.git "$destination"
+git -C "$destination" lfs pull
