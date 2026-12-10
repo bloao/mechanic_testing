@@ -1,27 +1,59 @@
-PS C:\Users\hsramin3\mechanic_testing-fresh>
-PS C:\Users\hsramin3\mechanic_testing-fresh> git fetch origin main
+PS C:\Users\hsramin3\mechanic-testing> git merge --quit
+PS C:\Users\hsramin3\mechanic-testing> & {
+>>     $backup = "checkpoint-transfer-$(Get-Date -Format yyyyMMdd-HHmmss)"
+>>     git switch -c $backup
+>>     if ($LASTEXITCODE -ne 0) { throw "Could not create the backup branch." }
+>>
+>>     git add -A
+>>     if ($LASTEXITCODE -ne 0) { throw "Could not stage your edits." }
+>>     git commit -m "Update Level 2 checkpoints"
+>>     if ($LASTEXITCODE -ne 0) { throw "Could not save your edits." }
+>>     $savedCommit = git rev-parse HEAD
+>>
+>>     git fetch origin refs/heads/mechanics:refs/remotes/origin/mechanics
+>>     if ($LASTEXITCODE -ne 0) { throw "Could not fetch mechanics." }
+>>
+>>     git show-ref --verify --quiet refs/heads/mechanics
+>>     if ($LASTEXITCODE -eq 0) { git switch mechanics }
+>>     else { git switch -c mechanics origin/mechanics }
+>>     if ($LASTEXITCODE -ne 0) { throw "Could not switch. Your edits are saved on $backup." }
+>>
+>>     git merge --ff-only origin/mechanics
+>>     if ($LASTEXITCODE -ne 0) { throw "Could not sync mechanics. Your edits are saved on $backup." }
+>>
+>>     git cherry-pick $savedCommit
+>>     if ($LASTEXITCODE -ne 0) { throw "Conflict. Your edits are saved on $backup." }
+>>
+>>     git push origin mechanics
+>> }
+Switched to a new branch 'checkpoint-transfer-20261210-160352'
+[checkpoint-transfer-20261210-160352 5956c26] Update Level 2 checkpoints
+ Committer: Amin <hsramin3@liverpool.ac.uk>
+Your name and email address were configured automatically based
+on your username and hostname. Please check that they are accurate.
+You can suppress this message by setting them explicitly:
+
+    git config --global user.name "Your Name"
+    git config --global user.email you@example.com
+
+After doing this, you may fix the identity used for this commit with:
+
+    git commit --amend --reset-author
+
+ 4 files changed, 8 insertions(+), 5 deletions(-)
+ create mode 100644 Content/Blueprints/BreakableStuff/Bp_DestroyWall2.uasset
 remote: Enumerating objects: 5, done.
 remote: Counting objects: 100% (5/5), done.
 remote: Compressing objects: 100% (3/3), done.
-remote: Total 3 (delta 1), reused 0 (delta 0), pack-reused 0 (from 0)
-Unpacking objects: 100% (3/3), 1.08 KiB | 78.00 KiB/s, done.
+remote: Total 3 (delta 2), reused 0 (delta 0), pack-reused 0 (from 0)
+Unpacking objects: 100% (3/3), 1.17 KiB | 85.00 KiB/s, done.
 From https://github.com/bloao/mechanic_testing
- * branch            main       -> FETCH_HEAD
-   24839a2..2224c4f  main       -> origin/main
-PS C:\Users\hsramin3\mechanic_testing-fresh> if ($LASTEXITCODE -ne 0) { throw "Fetch failed. Stopped before overwriting files." }
-PS C:\Users\hsramin3\mechanic_testing-fresh>
-PS C:\Users\hsramin3\mechanic_testing-fresh> git switch --discard-changes -C main FETCH_HEAD
-Updating files: 100% (302/302), done.
-Switched to and reset branch 'main'
-Your branch is up to date with 'origin/main'.
-PS C:\Users\hsramin3\mechanic_testing-fresh> if ($LASTEXITCODE -ne 0) { throw "Switch failed. Check the Git output above." }
-PS C:\Users\hsramin3\mechanic_testing-fresh>
-PS C:\Users\hsramin3\mechanic_testing-fresh> git lfs pull origin
-PS C:\Users\hsramin3\mechanic_testing-fresh> git status --short --branch
-Refresh index: 100% (2206/2206), done.
-## main...origin/main
-?? "Content/Screenshot 2026-11-24 152622.png"
-?? Content/Screenshot_2026-11-24_152622.uasset
-PS C:\Users\hsramin3\mechanic_testing-fresh> git log -1 --oneline
-2224c4f (HEAD -> main, origin/main, origin/HEAD) Update error
-PS C:\Users\hsramin3\mechanic_testing-fresh>
+   961eaba..fdc2de4  mechanics  -> origin/mechanics
+Updating files: 100% (270/270), done.
+Filtering content: 100% (173/173), 8.31 MiB | 1.73 MiB/s, done.
+Switched to a new branch 'mechanics'
+Already up to date.
+Auto-merging Content/ThirdPerson/LVL_level2.umap
+CONFLICT (content): Merge conflict in Content/ThirdPerson/LVL_level2.umap
+Auto-merging Content/ThirdPerson/Lvl_Hub.umap
+CONFLICT (content): Merge conflict in Content/ThirdPerson/Lvl_Hub.umap
