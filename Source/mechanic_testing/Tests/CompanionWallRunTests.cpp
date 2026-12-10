@@ -18,6 +18,7 @@
 #include "Engine/World.h"
 #include "Engine/TargetPoint.h"
 #include "EngineUtils.h"
+#include "GameFramework/DamageType.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/WorldSettings.h"
 #include "Misc/AutomationTest.h"
@@ -414,6 +415,38 @@ bool FCompanionPairSetupTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Breakable applies its broken state"), Breakable->IsBroken());
 	TestFalse(TEXT("Broken mesh is hidden"), BreakableMesh->IsVisible());
 	TestEqual(TEXT("Broken mesh collision is disabled"), BreakableMesh->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCompanionFallRespawnTest,
+	"MechanicTesting.Companions.FallRespawn", EAutomationTestFlags::EditorContext | EAutomationTestFlags::ClientContext | EAutomationTestFlags::EngineFilter)
+
+bool FCompanionFallRespawnTest::RunTest(const FString& Parameters)
+{
+	using namespace CompanionWallRunTests;
+	FTestWorld TestWorld(0.0f);
+	TestWorld.World->GetWorldSettings()->NotifyBeginPlay();
+	TestWorld.Player->UnPossess();
+	AddExpectedMessage(TEXT("Companion setup needs two characters."), ELogVerbosity::Warning);
+	ACompanionSwitchPlayerController* Controller = TestWorld.World->SpawnActor<ACompanionSwitchPlayerController>();
+	Controller->Possess(TestWorld.Character);
+	ACompanionGameMode* Mode = TestWorld.World->SpawnActor<ACompanionGameMode>();
+	Mode->StrongCompanionClass = ACompanionCharacterBase::StaticClass();
+	if (!TestTrue(TEXT("Companion pair is ready"), Mode->SetupCompanionPair(Controller))) return false;
+
+	for (ACompanionCharacterBase* Character : {TestWorld.Character, Mode->StrongCompanion.Get()})
+	{
+		const FVector SpawnLocation = Character->GetActorLocation();
+		UCharacterMovementComponent* Movement = Character->GetCharacterMovement();
+		Character->SetActorLocation(SpawnLocation - FVector::UpVector * 3000.0);
+		Movement->SetMovementMode(MOVE_Falling);
+		Movement->Velocity = FVector(100.0, 0.0, -1000.0);
+		Character->FellOutOfWorld(*GetDefault<UDamageType>());
+		TestEqual(TEXT("Player still possesses the character that fell"), Controller->GetPawn(), static_cast<APawn*>(Character));
+		TestTrue(TEXT("Character returns to its own spawn"), Character->GetActorLocation().Equals(SpawnLocation, 5.0));
+		TestTrue(TEXT("Fall velocity is cleared"), Movement->Velocity.IsNearlyZero());
+		Controller->SwitchControlledCharacter();
+	}
 	return true;
 }
 

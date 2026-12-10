@@ -19,6 +19,8 @@ public:
 	virtual void StartPlay() override;
 	virtual void RestartPlayer(AController* NewPlayer) override;
 
+	bool IsBelowFallRespawnHeight(double Height) const { return Height < FallRespawnHeight; }
+
 	UFUNCTION(BlueprintCallable, Category = "Companions")
 	bool SetupCompanionPair(ACompanionSwitchPlayerController* PlayerController);
 
@@ -39,7 +41,10 @@ public:
 
 private:
 	friend class FCompanionLevelIntegrationTest;
+	double FallRespawnHeight = -TNumericLimits<double>::Max();
+
 	void PreparePlacedPlayerPawns();
+	void UpdateFallRespawnHeight();
 	ANavMeshBoundsVolume* EnsureNavigationBounds();
 	ACompanionCharacterBase* SpawnStrongCompanion();
 };

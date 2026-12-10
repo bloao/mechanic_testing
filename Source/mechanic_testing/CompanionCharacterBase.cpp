@@ -1,12 +1,14 @@
 #include "CompanionCharacterBase.h"
 
 #include "CompanionCharacterMovementComponent.h"
+#include "CompanionGameMode.h"
 #include "CollisionQueryParams.h"
 #include "Components/InputComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
+#include "GameFramework/Controller.h"
 #include "InputAction.h"
 #include "SmashableInterface.h"
 #include "TimerManager.h"
@@ -14,6 +16,7 @@
 ACompanionCharacterBase::ACompanionCharacterBase(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCompanionCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
+	PrimaryActorTick.bCanEverTick = true;
 	bCanDoubleJump = false;
 	MaxJumpCount = 2;
 	bCanSmash = false;
@@ -29,6 +32,65 @@ void ACompanionCharacterBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	ApplyJumpSettings();
+}
+
+void ACompanionCharacterBase::BeginPlay()
+{
+	SpawnFeetLocation = GetActorLocation() - FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	SpawnRotation = GetActorRotation();
+	Super::BeginPlay();
+}
+
+void ACompanionCharacterBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (HasAuthority() && GetCharacterMovement()->IsFalling())
+	{
+		const ACompanionGameMode* GameMode = GetWorld()->GetAuthGameMode<ACompanionGameMode>();
+		if (GameMode && GameMode->IsBelowFallRespawnHeight(GetActorLocation().Z))
+		{
+			RespawnAfterFall();
+		}
+	}
+}
+
+void ACompanionCharacterBase::FellOutOfWorld(const UDamageType& DamageType)
+{
+	if (HasAuthority() && !RespawnAfterFall())
+	{
+		Super::FellOutOfWorld(DamageType);
+	}
+}
+
+bool ACompanionCharacterBase::RespawnAfterFall()
+{
+	if (!HasActorBegunPlay())
+	{
+		return false;
+	}
+
+	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector SpawnLocation = SpawnFeetLocation + FVector::UpVector * HalfHeight;
+	// If another pawn is occupying the start, try just above it and let movement handle landing.
+	if (!TeleportTo(SpawnLocation, SpawnRotation)
+		&& !TeleportTo(SpawnLocation + FVector::UpVector * (2.0f * HalfHeight + 10.0f), SpawnRotation))
+	{
+		return false;
+	}
+
+	if (AController* Controller = GetController())
+	{
+		Controller->StopMovement();
+	}
+	StopJumping();
+	ConsumeMovementInputVector();
+	UCompanionCharacterMovementComponent* Movement = CastChecked<UCompanionCharacterMovementComponent>(GetCharacterMovement());
+	Movement->StopWallRun();
+	Movement->StopMovementImmediately();
+	Movement->ClearAccumulatedForces();
+	Movement->SetDefaultMovementMode();
+	ResetJumpState();
+	return true;
 }
 
 void ACompanionCharacterBase::ApplyTemporarySize(float SizeMultiplier, float Duration)

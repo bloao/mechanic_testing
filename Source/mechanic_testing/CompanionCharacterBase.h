@@ -16,6 +16,8 @@ public:
 	ACompanionCharacterBase(const FObjectInitializer& ObjectInitializer);
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Jump() override;
 	virtual void StopJumping() override;
@@ -39,6 +41,8 @@ public:
 	bool CanPerformSmash() const;
 
 protected:
+	virtual void BeginPlay() override;
+	virtual bool RespawnAfterFall();
 	bool HasTemporaryGrowth() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Abilities|Jump")
@@ -66,6 +70,9 @@ protected:
 	void BP_OnSmashPerformed(bool bHitBreakable);
 
 private:
+	FVector SpawnFeetLocation = FVector::ZeroVector;
+	FRotator SpawnRotation = FRotator::ZeroRotator;
+
 	FTimerHandle SizeRestoreTimer;
 	FVector OriginalActorScale = FVector::OneVector;
 	bool bHasTemporarySize = false;
