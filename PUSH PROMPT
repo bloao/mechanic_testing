@@ -1,6 +1,23 @@
-git branch --show-current
-git status
-git add Content
-git commit -m "Add wall-run animations and Agile animation blueprint"
-git pull --no-rebase origin main
-git push origin main
+& {
+    git fetch origin refs/heads/mechanics:refs/remotes/origin/mechanics
+    if ($LASTEXITCODE -ne 0) { throw "Could not fetch mechanics." }
+
+    git show-ref --verify --quiet refs/heads/mechanics
+    if ($LASTEXITCODE -eq 0) {
+        git switch mechanics
+    } else {
+        git switch -c mechanics origin/mechanics
+    }
+    if ($LASTEXITCODE -ne 0) { throw "Could not switch to mechanics. Your edits are still local." }
+
+    git merge --ff-only origin/mechanics
+    if ($LASTEXITCODE -ne 0) { throw "Could not sync mechanics safely." }
+
+    git add -A
+    if ($LASTEXITCODE -ne 0) { throw "Could not stage changes." }
+
+    git commit -m "Update Level 2 checkpoints"
+    if ($LASTEXITCODE -ne 0) { throw "Commit failed or there were no changes to commit." }
+
+    git push origin mechanics
+}
