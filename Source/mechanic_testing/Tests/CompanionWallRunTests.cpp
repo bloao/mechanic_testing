@@ -1002,18 +1002,6 @@ bool FCompanionWallRunWorldGeometryTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("Stationary Blueprint walls are supported while physics bodies are excluded"), TestWorld.Movement->IsWallRunning(), !bPhysicsWall);
 		TestTrue(TEXT("Detection does not change the authored wall object type"), Wall->GetCollisionObjectType() == ECC_WorldDynamic);
 	}
-
-	const UCompanionCharacterMovementComponent* PlayableMovement = CastChecked<UCompanionCharacterMovementComponent>(
-		GetDefault<ACompanionPlayableCharacter>()->GetCharacterMovement());
-	for (const TCHAR* MeshName : {TEXT("SM_DisplayPanels_400x200"), TEXT("SM_DisplayPanels_400x209"),
-		TEXT("SM_DisplayPanels_400x210"), TEXT("SM_DisplayPanels_400x2100")})
-	{
-		TestTrue(FString::Printf(TEXT("Numbered wall-run panel %s is eligible"), MeshName), PlayableMovement->IsWallRunSurfaceMeshName(MeshName));
-	}
-	for (const TCHAR* MeshName : {TEXT("SM_DisplayPanels_400x20"), TEXT("SM_DisplayPanels_400x100"), TEXT("SM_DisplayPanels_400x210_Trim")})
-	{
-		TestFalse(FString::Printf(TEXT("Other mesh %s is ineligible"), MeshName), PlayableMovement->IsWallRunSurfaceMeshName(MeshName));
-	}
 	return true;
 }
 

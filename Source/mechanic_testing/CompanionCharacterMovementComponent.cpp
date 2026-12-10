@@ -3,8 +3,6 @@
 #include "CollisionQueryParams.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/PrimitiveComponent.h"
-#include "Components/StaticMeshComponent.h"
-#include "Engine/StaticMesh.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -56,7 +54,7 @@ FString UCompanionCharacterMovementComponent::GetWallRunDebugStatus() const
 	}
 	if (bWallTransferActive && !bFoundWall) return TEXT("Transferring: waiting for an opposing wall");
 	return bFoundWall ? TEXT("Wall detected: move along it, not into it")
-		: TEXT("No eligible side wall: check surface mesh, distance, height and Pawn-blocking collision");
+		: TEXT("No stationary side wall: check distance, height and Pawn-blocking collision");
 }
 
 void UCompanionCharacterMovementComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -161,46 +159,15 @@ bool UCompanionCharacterMovementComponent::FindWall(const FVector& Direction, FH
 	Responses.CollisionResponse.SetResponse(ECC_WorldDynamic, ECR_Block);
 	// Object-only traces treat overlap triggers as hits too. Trace using the
 	// player's blocking response so trigger volumes cannot hide solid walls.
-	if (!GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Direction * Reach, ECC_Pawn, Query, Responses)
-		|| !Hit.bBlockingHit)
-	{
-		return false;
-	}
-
-	const UPrimitiveComponent* Wall = Hit.GetComponent();
-	// Stationary Blueprint walls may use WorldDynamic without simulating physics.
-	if (!Wall || Wall->GetCollisionResponseToChannel(ECC_Pawn) != ECR_Block || Wall->IsSimulatingPhysics()
-		|| !Wall->GetComponentVelocity().IsNearlyZero(1.0f) || FMath::Abs(Hit.ImpactNormal.Z) > 0.2f)
-	{
-		return false;
-	}
-
-	if (WallRunSurfaceMeshNamePrefix.IsEmpty())
-	{
-		return true;
-	}
-
-	const UStaticMeshComponent* MeshWall = Cast<UStaticMeshComponent>(Wall);
-	const UStaticMesh* SurfaceMesh = MeshWall ? static_cast<const UStaticMesh*>(MeshWall->GetStaticMesh()) : nullptr;
-	return SurfaceMesh && IsWallRunSurfaceMeshName(SurfaceMesh->GetName());
-}
-
-bool UCompanionCharacterMovementComponent::IsWallRunSurfaceMeshName(FStringView MeshName) const
-{
-	const int32 PrefixLength = WallRunSurfaceMeshNamePrefix.Len();
-	if (MeshName.Len() < PrefixLength + 2 || !MeshName.StartsWith(WallRunSurfaceMeshNamePrefix))
-	{
-		return false;
-	}
-
-	for (const TCHAR Digit : MeshName.RightChop(PrefixLength))
-	{
-		if (Digit < TEXT('0') || Digit > TEXT('9'))
-		{
-			return false;
-		}
-	}
-	return true;
+	return GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Direction * Reach, ECC_Pawn, Query, Responses)
+		&& Hit.bBlockingHit
+		&& Hit.GetComponent()
+		&& Hit.GetComponent()->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block
+		// Blueprint blockout walls often use WorldDynamic despite being stationary.
+		// Support those without changing their collision profiles or mobility.
+		&& !Hit.GetComponent()->IsSimulatingPhysics()
+		&& Hit.GetComponent()->GetComponentVelocity().IsNearlyZero(1.0f)
+		&& FMath::Abs(Hit.ImpactNormal.Z) <= 0.2f;
 }
 
 bool UCompanionCharacterMovementComponent::HasWallRunInput() const

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Containers/StringView.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "CompanionCharacterMovementComponent.generated.h"
 
@@ -33,10 +32,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Abilities|Wall Run")
 	bool bCanWallRun = false;
 
-	/** When set, eligible mesh names use this prefix followed by at least two digits. */
-	UPROPERTY(EditDefaultsOnly, Category = "Abilities|Wall Run")
-	FString WallRunSurfaceMeshNamePrefix;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Abilities|Wall Run", meta = (ClampMin = "1.0", ToolTip = "Horizontal wall-run speed in centimeters per second."))
 	float WallRunSpeed = 650.0f;
 
@@ -65,8 +60,6 @@ protected:
 	virtual void PhysFalling(float DeltaTime, int32 Iterations) override;
 
 private:
-	friend class FCompanionWallRunWorldGeometryTest;
-
 	bool bWallRunning = false;
 	bool bWallRunUsedThisAirborne = false;
 	bool bWallTransferActive = false;
@@ -76,7 +69,6 @@ private:
 	FVector WallRunDirection = FVector::ZeroVector;
 
 	bool FindWall(const FVector& Direction, FHitResult& Hit) const;
-	bool IsWallRunSurfaceMeshName(FStringView MeshName) const;
 	FVector GetWallSearchDirection() const;
 	bool CanCatchWall(const FVector& Normal) const;
 	bool HasWallRunInput() const;
