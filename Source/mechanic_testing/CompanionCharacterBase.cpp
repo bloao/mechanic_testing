@@ -78,9 +78,9 @@ bool ACompanionCharacterBase::RespawnAfterFall()
 		return false;
 	}
 
-	if (AController* Controller = GetController())
+	if (AController* PawnController = GetController())
 	{
-		Controller->StopMovement();
+		PawnController->StopMovement();
 	}
 	StopJumping();
 	ConsumeMovementInputVector();

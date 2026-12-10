@@ -442,7 +442,8 @@ bool FCompanionFallRespawnTest::RunTest(const FString& Parameters)
 		Movement->SetMovementMode(MOVE_Falling);
 		Movement->Velocity = FVector(100.0, 0.0, -1000.0);
 		Character->FellOutOfWorld(*GetDefault<UDamageType>());
-		TestEqual(TEXT("Player still possesses the character that fell"), Controller->GetPawn(), static_cast<APawn*>(Character));
+		APawn* PossessedPawn = Controller->GetPawn();
+		TestEqual(TEXT("Player still possesses the character that fell"), PossessedPawn, static_cast<APawn*>(Character));
 		TestTrue(TEXT("Character returns to its own spawn"), Character->GetActorLocation().Equals(SpawnLocation, 5.0));
 		TestTrue(TEXT("Fall velocity is cleared"), Movement->Velocity.IsNearlyZero());
 		Controller->SwitchControlledCharacter();
