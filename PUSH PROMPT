@@ -1,23 +1,27 @@
 & {
+    $backup = "checkpoint-transfer-$(Get-Date -Format yyyyMMdd-HHmmss)"
+    git switch -c $backup
+    if ($LASTEXITCODE -ne 0) { throw "Could not create the backup branch." }
+
+    git add -A
+    if ($LASTEXITCODE -ne 0) { throw "Could not stage your edits." }
+    git commit -m "Update Level 2 checkpoints"
+    if ($LASTEXITCODE -ne 0) { throw "Could not save your edits." }
+    $savedCommit = git rev-parse HEAD
+
     git fetch origin refs/heads/mechanics:refs/remotes/origin/mechanics
     if ($LASTEXITCODE -ne 0) { throw "Could not fetch mechanics." }
 
     git show-ref --verify --quiet refs/heads/mechanics
-    if ($LASTEXITCODE -eq 0) {
-        git switch mechanics
-    } else {
-        git switch -c mechanics origin/mechanics
-    }
-    if ($LASTEXITCODE -ne 0) { throw "Could not switch to mechanics. Your edits are still local." }
+    if ($LASTEXITCODE -eq 0) { git switch mechanics }
+    else { git switch -c mechanics origin/mechanics }
+    if ($LASTEXITCODE -ne 0) { throw "Could not switch. Your edits are saved on $backup." }
 
     git merge --ff-only origin/mechanics
-    if ($LASTEXITCODE -ne 0) { throw "Could not sync mechanics safely." }
+    if ($LASTEXITCODE -ne 0) { throw "Could not sync mechanics. Your edits are saved on $backup." }
 
-    git add -A
-    if ($LASTEXITCODE -ne 0) { throw "Could not stage changes." }
-
-    git commit -m "Update Level 2 checkpoints"
-    if ($LASTEXITCODE -ne 0) { throw "Commit failed or there were no changes to commit." }
+    git cherry-pick $savedCommit
+    if ($LASTEXITCODE -ne 0) { throw "Conflict. Your edits are saved on $backup." }
 
     git push origin mechanics
 }
