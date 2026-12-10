@@ -4,6 +4,7 @@
 #include "Animation/AnimInstance.h"
 #include "Camera/CameraComponent.h"
 #include "CollisionQueryParams.h"
+#include "CompanionCharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InputComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -71,6 +72,8 @@ ACompanionPlayableCharacter::ACompanionPlayableCharacter(const FObjectInitialize
 	GetCharacterMovement()->AirControl = 0.35f;
 	GetCharacterMovement()->MaxWalkSpeed = 500.0f;
 	GetCharacterMovement()->BrakingDecelerationWalking = 2000.0f;
+	UCompanionCharacterMovementComponent* CompanionMovement = CastChecked<UCompanionCharacterMovementComponent>(GetCharacterMovement());
+	CompanionMovement->WallRunSurfaceMeshNamePrefix = TEXT("SM_DisplayPanels_400x2");
 	AutoPossessPlayer = EAutoReceiveInput::Disabled;
 	// The companion controller creates AI only for the inactive character.
 	AutoPossessAI = EAutoPossessAI::Disabled;

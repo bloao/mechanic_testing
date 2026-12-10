@@ -62,6 +62,20 @@ void ACompanionCharacterBase::FellOutOfWorld(const UDamageType& DamageType)
 	}
 }
 
+void ACompanionCharacterBase::SetRespawnCheckpoint(const FTransform& Checkpoint)
+{
+	RespawnCheckpoint = Checkpoint;
+}
+
+bool ACompanionCharacterBase::TryRespawnAt(const FVector& FeetLocation, const FRotator& Rotation)
+{
+	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector SpawnLocation = FeetLocation + FVector::UpVector * HalfHeight;
+	// If another pawn is occupying the point, try above it and let movement handle landing.
+	return TeleportTo(SpawnLocation, Rotation)
+		|| TeleportTo(SpawnLocation + FVector::UpVector * (2.0f * HalfHeight + 10.0f), Rotation);
+}
+
 bool ACompanionCharacterBase::RespawnAfterFall()
 {
 	if (!HasActorBegunPlay())
@@ -69,11 +83,11 @@ bool ACompanionCharacterBase::RespawnAfterFall()
 		return false;
 	}
 
-	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-	const FVector SpawnLocation = SpawnFeetLocation + FVector::UpVector * HalfHeight;
-	// If another pawn is occupying the start, try just above it and let movement handle landing.
-	if (!TeleportTo(SpawnLocation, SpawnRotation)
-		&& !TeleportTo(SpawnLocation + FVector::UpVector * (2.0f * HalfHeight + 10.0f), SpawnRotation))
+	// Copy before teleporting, since the move can overlap another checkpoint.
+	const TOptional<FTransform> Checkpoint = RespawnCheckpoint;
+	const bool bReachedCheckpoint = Checkpoint.IsSet()
+		&& TryRespawnAt(Checkpoint->GetLocation(), FRotator(0.0, Checkpoint->Rotator().Yaw, 0.0));
+	if (!bReachedCheckpoint && !TryRespawnAt(SpawnFeetLocation, SpawnRotation))
 	{
 		return false;
 	}

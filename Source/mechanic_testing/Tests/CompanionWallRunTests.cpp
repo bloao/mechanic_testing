@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "mechanic_testing/CompanionCharacterBase.h"
+#include "mechanic_testing/CompanionCheckpoint.h"
 #include "mechanic_testing/CompanionCharacterMovementComponent.h"
 #include "mechanic_testing/CompanionGameMode.h"
 #include "mechanic_testing/CompanionGameInstance.h"
@@ -11,6 +12,7 @@
 #include "AIController.h"
 #include "AI/NavigationSystemConfig.h"
 #include "CollisionQueryParams.h"
+#include "Components/ArrowComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -447,6 +449,26 @@ bool FCompanionFallRespawnTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Character returns to its own spawn"), Character->GetActorLocation().Equals(SpawnLocation, 5.0));
 		TestTrue(TEXT("Fall velocity is cleared"), Movement->Velocity.IsNearlyZero());
 		Controller->SwitchControlledCharacter();
+	}
+
+	const FVector TriggerLocation(1000.0, 0.0, 120.0);
+	ACompanionCheckpoint* Checkpoint = TestWorld.World->SpawnActor<ACompanionCheckpoint>(TriggerLocation, FRotator::ZeroRotator);
+	if (!TestNotNull(TEXT("The checkpoint can be placed"), Checkpoint)) return false;
+	ACompanionCharacterBase* StrongPawn = Mode->StrongCompanion;
+	const FVector StrongStart = StrongPawn->GetActorLocation();
+	StrongPawn->SetActorLocation(TriggerLocation);
+	StrongPawn->FellOutOfWorld(*GetDefault<UDamageType>());
+	TestTrue(TEXT("The AI follower cannot activate a checkpoint"), StrongPawn->GetActorLocation().Equals(StrongStart, 5.0));
+
+	TestWorld.Character->SetActorLocation(TriggerLocation);
+	const FVector MarkerLocation = Checkpoint->FindComponentByClass<UArrowComponent>()->GetComponentLocation();
+	for (ACompanionCharacterBase* Character : {TestWorld.Character, StrongPawn})
+	{
+		const FVector Expected = MarkerLocation + FVector::UpVector * Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		Character->SetActorLocation(FVector(0.0, 0.0, -3000.0));
+		Character->FellOutOfWorld(*GetDefault<UDamageType>());
+		TestTrue(TEXT("Either companion respawns at the activated checkpoint"), Character->GetActorLocation().Equals(Expected, 5.0));
+		Character->SetActorLocation(FVector(-1000.0, 0.0, 500.0));
 	}
 	return true;
 }
@@ -979,6 +1001,18 @@ bool FCompanionWallRunWorldGeometryTest::RunTest(const FString& Parameters)
 		TestWorld.Step();
 		TestEqual(TEXT("Stationary Blueprint walls are supported while physics bodies are excluded"), TestWorld.Movement->IsWallRunning(), !bPhysicsWall);
 		TestTrue(TEXT("Detection does not change the authored wall object type"), Wall->GetCollisionObjectType() == ECC_WorldDynamic);
+	}
+
+	const UCompanionCharacterMovementComponent* PlayableMovement = CastChecked<UCompanionCharacterMovementComponent>(
+		GetDefault<ACompanionPlayableCharacter>()->GetCharacterMovement());
+	for (const TCHAR* MeshName : {TEXT("SM_DisplayPanels_400x200"), TEXT("SM_DisplayPanels_400x209"),
+		TEXT("SM_DisplayPanels_400x210"), TEXT("SM_DisplayPanels_400x2100")})
+	{
+		TestTrue(FString::Printf(TEXT("Numbered wall-run panel %s is eligible"), MeshName), PlayableMovement->IsWallRunSurfaceMeshName(MeshName));
+	}
+	for (const TCHAR* MeshName : {TEXT("SM_DisplayPanels_400x20"), TEXT("SM_DisplayPanels_400x100"), TEXT("SM_DisplayPanels_400x210_Trim")})
+	{
+		TestFalse(FString::Printf(TEXT("Other mesh %s is ineligible"), MeshName), PlayableMovement->IsWallRunSurfaceMeshName(MeshName));
 	}
 	return true;
 }

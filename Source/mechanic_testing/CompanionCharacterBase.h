@@ -24,6 +24,8 @@ public:
 	virtual void UnPossessed() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	void SetRespawnCheckpoint(const FTransform& Checkpoint);
+
 	/** Reapplying refreshes the timer and uses the original size, without stacking. */
 	UFUNCTION(BlueprintCallable, Category = "Abilities|Size")
 	void ApplyTemporarySize(float SizeMultiplier, float Duration = 20.0f);
@@ -72,6 +74,9 @@ protected:
 private:
 	FVector SpawnFeetLocation = FVector::ZeroVector;
 	FRotator SpawnRotation = FRotator::ZeroRotator;
+	TOptional<FTransform> RespawnCheckpoint;
+
+	bool TryRespawnAt(const FVector& FeetLocation, const FRotator& Rotation);
 
 	FTimerHandle SizeRestoreTimer;
 	FVector OriginalActorScale = FVector::OneVector;
