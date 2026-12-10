@@ -232,6 +232,16 @@ void ACompanionPlayableCharacter::Tick(float DeltaSeconds)
 	}
 }
 
+bool ACompanionPlayableCharacter::RespawnAfterFall()
+{
+	if (!Super::RespawnAfterFall())
+	{
+		return false;
+	}
+	ReleaseContainer();
+	return true;
+}
+
 void ACompanionPlayableCharacter::Jump()
 {
 	ReleaseContainer();

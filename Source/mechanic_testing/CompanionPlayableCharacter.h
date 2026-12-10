@@ -37,6 +37,8 @@ public:
 	FVector2D ContainerMoveVelocity = FVector2D::ZeroVector;
 
 protected:
+	virtual bool RespawnAfterFall() override;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
 	TObjectPtr<USpringArmComponent> CameraBoom;
 

@@ -11,6 +11,7 @@
 #include "EngineUtils.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Volume.h"
 #include "GameFramework/WorldSettings.h"
 #include "NavigationSystem.h"
 #include "NavMesh/NavMeshBoundsVolume.h"
@@ -46,10 +47,41 @@ void ACompanionGameMode::PreparePlacedPlayerPawns()
 void ACompanionGameMode::StartPlay()
 {
 	EnsureNavigationBounds();
+	UpdateFallRespawnHeight();
 	Super::StartPlay();
 	UE_LOG(LogTemp, Display, TEXT("Companion mechanics active in %s: %s / %s; Agile=%s Strong=%s."),
 		*GetWorld()->GetMapName(), *GetNameSafe(DefaultPawnClass.Get()), *GetNameSafe(PlayerControllerClass.Get()),
 		*GetNameSafe(AgileCompanion), *GetNameSafe(StrongCompanion));
+}
+
+void ACompanionGameMode::UpdateFallRespawnHeight()
+{
+	FBox LevelCollisionBounds(ForceInit);
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		if (It->IsA<APawn>() || It->IsA<AVolume>())
+		{
+			continue;
+		}
+
+		TInlineComponentArray<UPrimitiveComponent*> Primitives(*It);
+		for (const UPrimitiveComponent* Primitive : Primitives)
+		{
+			if (Primitive->IsRegistered() && Primitive->IsQueryCollisionEnabled()
+				&& Primitive->GetCollisionResponseToChannel(ECC_Pawn) == ECR_Block
+				&& !Primitive->IsSimulatingPhysics())
+			{
+				LevelCollisionBounds += Primitive->Bounds.GetBox();
+			}
+		}
+	}
+
+	if (LevelCollisionBounds.IsValid)
+	{
+		// Catch falls below the level even on maps that use the engine's distant default Kill Z.
+		constexpr double ClearanceBelowLevel = 1000.0;
+		FallRespawnHeight = LevelCollisionBounds.Min.Z - ClearanceBelowLevel;
+	}
 }
 
 ANavMeshBoundsVolume* ACompanionGameMode::EnsureNavigationBounds()

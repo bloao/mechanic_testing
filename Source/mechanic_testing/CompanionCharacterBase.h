@@ -16,11 +16,15 @@ public:
 	ACompanionCharacterBase(const FObjectInitializer& ObjectInitializer);
 
 	virtual void OnConstruction(const FTransform& Transform) override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void FellOutOfWorld(const UDamageType& DamageType) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void Jump() override;
 	virtual void StopJumping() override;
 	virtual void UnPossessed() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	void SetRespawnCheckpoint(const FTransform& Checkpoint);
 
 	/** Reapplying refreshes the timer and uses the original size, without stacking. */
 	UFUNCTION(BlueprintCallable, Category = "Abilities|Size")
@@ -39,6 +43,8 @@ public:
 	bool CanPerformSmash() const;
 
 protected:
+	virtual void BeginPlay() override;
+	virtual bool RespawnAfterFall();
 	bool HasTemporaryGrowth() const;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Abilities|Jump")
@@ -66,6 +72,12 @@ protected:
 	void BP_OnSmashPerformed(bool bHitBreakable);
 
 private:
+	FVector SpawnFeetLocation = FVector::ZeroVector;
+	FRotator SpawnRotation = FRotator::ZeroRotator;
+	TOptional<FTransform> RespawnCheckpoint;
+
+	bool TryRespawnAt(const FVector& FeetLocation, const FRotator& Rotation);
+
 	FTimerHandle SizeRestoreTimer;
 	FVector OriginalActorScale = FVector::OneVector;
 	bool bHasTemporarySize = false;

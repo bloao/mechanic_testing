@@ -1,12 +1,14 @@
 #include "CompanionCharacterBase.h"
 
 #include "CompanionCharacterMovementComponent.h"
+#include "CompanionGameMode.h"
 #include "CollisionQueryParams.h"
 #include "Components/InputComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/World.h"
 #include "EnhancedInputComponent.h"
+#include "GameFramework/Controller.h"
 #include "InputAction.h"
 #include "SmashableInterface.h"
 #include "TimerManager.h"
@@ -14,6 +16,7 @@
 ACompanionCharacterBase::ACompanionCharacterBase(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer.SetDefaultSubobjectClass<UCompanionCharacterMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
+	PrimaryActorTick.bCanEverTick = true;
 	bCanDoubleJump = false;
 	MaxJumpCount = 2;
 	bCanSmash = false;
@@ -29,6 +32,79 @@ void ACompanionCharacterBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
 	ApplyJumpSettings();
+}
+
+void ACompanionCharacterBase::BeginPlay()
+{
+	SpawnFeetLocation = GetActorLocation() - FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	SpawnRotation = GetActorRotation();
+	Super::BeginPlay();
+}
+
+void ACompanionCharacterBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (HasAuthority() && GetCharacterMovement()->IsFalling())
+	{
+		const ACompanionGameMode* GameMode = GetWorld()->GetAuthGameMode<ACompanionGameMode>();
+		if (GameMode && GameMode->IsBelowFallRespawnHeight(GetActorLocation().Z))
+		{
+			RespawnAfterFall();
+		}
+	}
+}
+
+void ACompanionCharacterBase::FellOutOfWorld(const UDamageType& DamageType)
+{
+	if (HasAuthority() && !RespawnAfterFall())
+	{
+		Super::FellOutOfWorld(DamageType);
+	}
+}
+
+void ACompanionCharacterBase::SetRespawnCheckpoint(const FTransform& Checkpoint)
+{
+	RespawnCheckpoint = Checkpoint;
+}
+
+bool ACompanionCharacterBase::TryRespawnAt(const FVector& FeetLocation, const FRotator& Rotation)
+{
+	const float HalfHeight = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector SpawnLocation = FeetLocation + FVector::UpVector * HalfHeight;
+	// If another pawn is occupying the point, try above it and let movement handle landing.
+	return TeleportTo(SpawnLocation, Rotation)
+		|| TeleportTo(SpawnLocation + FVector::UpVector * (2.0f * HalfHeight + 10.0f), Rotation);
+}
+
+bool ACompanionCharacterBase::RespawnAfterFall()
+{
+	if (!HasActorBegunPlay())
+	{
+		return false;
+	}
+
+	// Copy before teleporting, since the move can overlap another checkpoint.
+	const TOptional<FTransform> Checkpoint = RespawnCheckpoint;
+	const bool bReachedCheckpoint = Checkpoint.IsSet()
+		&& TryRespawnAt(Checkpoint->GetLocation(), FRotator(0.0, Checkpoint->Rotator().Yaw, 0.0));
+	if (!bReachedCheckpoint && !TryRespawnAt(SpawnFeetLocation, SpawnRotation))
+	{
+		return false;
+	}
+
+	if (AController* PawnController = GetController())
+	{
+		PawnController->StopMovement();
+	}
+	StopJumping();
+	ConsumeMovementInputVector();
+	UCompanionCharacterMovementComponent* Movement = CastChecked<UCompanionCharacterMovementComponent>(GetCharacterMovement());
+	Movement->StopWallRun();
+	Movement->StopMovementImmediately();
+	Movement->ClearAccumulatedForces();
+	Movement->SetDefaultMovementMode();
+	ResetJumpState();
+	return true;
 }
 
 void ACompanionCharacterBase::ApplyTemporarySize(float SizeMultiplier, float Duration)
