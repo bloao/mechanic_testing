@@ -1,5 +1,5 @@
+git stash push --include-untracked -m "Before switching to 9b12e42"
 git fetch origin main
-git worktree add --detach "..\mechanic-testing-9b12e42" 9b12e42
-Set-Location "..\mechanic-testing-9b12e42"
+git switch --detach 9b12e42
 git lfs pull origin
 git log -1 --oneline
